@@ -2,7 +2,7 @@ import re
 
 from rest_framework import serializers
 
-from .models import User
+from .models import User, Workspace
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -52,5 +52,26 @@ class UserSerializer(serializers.ModelSerializer):
             users_with_email = users_with_email.exclude(pk=self.instance.pk)
         if users_with_email.exists():
             raise serializers.ValidationError("A user with this email already exists.")
+        return value
+
+
+class WorkspaceSerializer(serializers.ModelSerializer):
+    member_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Workspace
+        fields = (
+            "id", "name", "owner", "is_active", "created_at",
+            "member_count"
+        )
+        read_only_fields = (
+            "id", "is_active", "created_at", "member_count"
+        )
+
+    def validate_name(self, value):
+        if Workspace.objects.filter(name__iexact=value).exists():
+            raise serializers.ValidationError(
+                "A workspace with this name already exists."
+            )
         return value
 

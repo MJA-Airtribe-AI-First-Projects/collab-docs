@@ -39,7 +39,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
-    'docs',
+    'docs.apps.DocsConfig',
 ]
 
 REST_FRAMEWORK = {

@@ -22,6 +22,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = 'django-insecure-$r0p2j%kxe&91-g4^+3d()6-86gpfoz@ycn7ew3*#08=b49!n7'
+JWT_SECRET_KEY = config("JWT_SECRET_KEY", default="")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -44,6 +45,12 @@ INSTALLED_APPS = [
 
 REST_FRAMEWORK = {
     'EXCEPTION_HANDLER': 'docs.errors.api_exception_handler',
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'docs.jwt_auth.SessionJWTAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
 }
 
 MIDDLEWARE = [

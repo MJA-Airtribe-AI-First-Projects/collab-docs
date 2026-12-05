@@ -22,10 +22,40 @@ class User(models.Model):
     last_name = models.CharField(max_length=50)
     email = models.EmailField(max_length=254, unique=True)
     phone = models.CharField(max_length=16, unique=True, validators=[phone_validator])
+    password = models.CharField(max_length=128)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def is_authenticated(self):
+        return True
+
+    @property
+    def is_anonymous(self):
+        return False
+
+    def set_password(self, raw_password):
+        from django.contrib.auth.hashers import make_password
+
+        self.password = make_password(raw_password)
+
+    def check_password(self, raw_password):
+        from django.contrib.auth.hashers import check_password
+
+        return check_password(raw_password, self.password)
 
     def __str__(self):
         return self.email
+
+
+class AuthSession(models.Model):
+    """Server-side refresh session; revocation invalidates its access tokens too."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="auth_sessions")
+    refresh_jti = models.UUIDField(unique=True, default=uuid.uuid4)
+    refresh_expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
 
 class Workspace(models.Model):

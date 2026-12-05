@@ -1,12 +1,14 @@
 import re
 
+from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import User, Workspace
+from .models import Document, DocumentVersion, User, Workspace, WorkspaceMember
 
 
 class UserSerializer(serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
+    password = serializers.CharField(write_only=True, min_length=8, trim_whitespace=False)
 
     class Meta:
         model = User
@@ -17,10 +19,18 @@ class UserSerializer(serializers.ModelSerializer):
             "full_name",
             "email",
             "phone",
+            "password",
             "created_at",
         )
         # IDs and timestamps are assigned by the model, not accepted from API input.
         read_only_fields = ("id", "created_at")
+
+    def create(self, validated_data):
+        raw_password = validated_data.pop("password")
+        user = User(**validated_data)
+        user.set_password(raw_password)
+        user.save()
+        return user
 
     def get_full_name(self, obj):
         return f"{obj.first_name} {obj.last_name}".strip()
@@ -41,6 +51,10 @@ class UserSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Enter a valid phone number in international format (7 to 15 digits)."
             )
+        return value
+
+    def validate_password(self, value):
+        validate_password(value)
         return value
 
     def validate_email(self, value):
@@ -72,6 +86,74 @@ class WorkspaceSerializer(serializers.ModelSerializer):
         if Workspace.objects.filter(name__iexact=value).exists():
             raise serializers.ValidationError(
                 "A workspace with this name already exists."
+            )
+        return value
+
+
+class WorkspaceMemberSerializer(serializers.ModelSerializer):
+    user = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.all(),
+        error_messages={
+            "does_not_exist": "No user exists with this ID.",
+            "incorrect_type": "User ID must be a UUID.",
+        },
+    )
+
+    class Meta:
+        model = WorkspaceMember
+        fields = ("id", "user", "role", "joined_at")
+        read_only_fields = ("id", "joined_at")
+
+    def validate_user(self, user):
+        workspace = self.context["workspace"]
+        if WorkspaceMember.objects.filter(workspace=workspace, user=user).exists():
+            raise serializers.ValidationError(
+                "This user is already a member of the workspace."
+            )
+        return user
+
+    def validate_role(self, value):
+        if value not in WorkspaceMember.Role.values:
+            raise serializers.ValidationError(
+                "Role must be one of: admin, editor, viewer."
+            )
+        return value
+
+    def create(self, validated_data):
+        return WorkspaceMember.objects.create(
+            workspace=self.context["workspace"], **validated_data
+        )
+
+
+class WorkspaceMemberDetailSerializer(serializers.ModelSerializer):
+    user = UserSerializer(read_only=True)
+
+    class Meta:
+        model = WorkspaceMember
+        fields = ("id", "user", "role", "joined_at")
+
+
+class DocumentVersionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DocumentVersion
+        fields = ("id", "version_number", "content", "saved_by", "saved_at")
+
+
+class DocumentSerializer(serializers.ModelSerializer):
+    versions = DocumentVersionSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Document
+        fields = (
+            "id", "title", "content", "workspace", "created_by", "status",
+            "updated_at", "versions",
+        )
+        read_only_fields = ("id", "created_by", "updated_at", "versions")
+
+    def validate_workspace(self, value):
+        if self.instance is not None and value.pk != self.instance.workspace_id:
+            raise serializers.ValidationError(
+                "Workspace cannot be changed after document creation."
             )
         return value
 

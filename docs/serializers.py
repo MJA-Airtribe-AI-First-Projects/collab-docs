@@ -3,7 +3,16 @@ import re
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
-from .models import Document, DocumentVersion, User, Workspace, WorkspaceMember
+from .models import (
+    AuditLog,
+    Comment,
+    Document,
+    DocumentVersion,
+    Tag,
+    User,
+    Workspace,
+    WorkspaceMember,
+)
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -156,4 +165,51 @@ class DocumentSerializer(serializers.ModelSerializer):
                 "Workspace cannot be changed after document creation."
             )
         return value
+
+
+class TagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Tag
+        fields = ("id", "name")
+        read_only_fields = ("id",)
+
+
+class CommentSerializer(serializers.ModelSerializer):
+    parent = serializers.PrimaryKeyRelatedField(
+        queryset=Comment.objects.select_related("document"),
+        required=False,
+        allow_null=True,
+    )
+    replies = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Comment
+        fields = (
+            "id", "document", "author", "content", "parent", "replies",
+            "created_at",
+        )
+        read_only_fields = ("id", "author", "created_at", "replies")
+
+    def validate(self, attrs):
+        parent = attrs.get("parent")
+        document = attrs["document"]
+        if parent is not None and parent.document_id != document.pk:
+            raise serializers.ValidationError(
+                {"parent": "The parent comment must belong to the same document."}
+            )
+        return attrs
+
+    def get_replies(self, obj):
+        comments_by_parent = self.context.get("comments_by_parent")
+        if comments_by_parent is None:
+            replies = obj.replies.select_related("document", "parent", "author").all()
+        else:
+            replies = comments_by_parent.get(obj.pk, [])
+        return CommentSerializer(replies, many=True, context=self.context).data
+
+
+class AuditLogSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AuditLog
+        fields = ("id", "actor", "action", "model_name", "object_id", "timestamp")
 

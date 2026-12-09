@@ -290,6 +290,12 @@ class DocumentPagination(PageNumberPagination):
     max_page_size = 100
 
 
+class AuditLogPagination(PageNumberPagination):
+    page_size = 10
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
 class DocumentViewSet(ModelViewSet):
     http_method_names = ["get", "post", "put", "head", "options"]
     queryset = Document.objects.select_related("workspace", "created_by")
@@ -570,6 +576,7 @@ class AuditLogViewSet(ModelViewSet):
     http_method_names = ["get", "head", "options"]
     queryset = AuditLog.objects.select_related("actor").order_by("-timestamp", "-id")
     serializer_class = AuditLogSerializer
+    pagination_class = AuditLogPagination
 
     @override
     def get_queryset(self):

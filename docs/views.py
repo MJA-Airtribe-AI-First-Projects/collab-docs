@@ -7,7 +7,11 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.exceptions import MethodNotAllowed, ValidationError as DRFValidationError
+from rest_framework.exceptions import (
+    MethodNotAllowed,
+    PermissionDenied,
+    ValidationError as DRFValidationError,
+)
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -52,6 +56,21 @@ from .serializers import (
     WorkspaceMemberSerializer,
     WorkspaceSerializer,
 )
+
+
+def _workspace_membership(user, workspace):
+    return WorkspaceMember.objects.filter(user=user, workspace=workspace).first()
+
+
+def _require_workspace_member(user, workspace, roles=None):
+    membership = _workspace_membership(user, workspace)
+    if membership is None or (roles is not None and membership.role not in roles):
+        raise PermissionDenied("You do not have permission to perform this action in the workspace.")
+    return membership
+
+
+EDIT_ROLES = (WorkspaceMember.Role.ADMIN, WorkspaceMember.Role.EDITOR)
+ADMIN_ROLES = (WorkspaceMember.Role.ADMIN,)
 
 
 class LoginView(APIView):
@@ -196,6 +215,13 @@ class WorkspaceViewSet(ModelViewSet):
         raise MethodNotAllowed("GET")
 
     @override
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.action != "create":
+            queryset = queryset.filter(members__user=self.request.user).distinct()
+        return queryset
+
+    @override
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         if not serializer.is_valid():
@@ -234,8 +260,11 @@ class WorkspaceViewSet(ModelViewSet):
     def add_member(self, request, *args, **kwargs):
         workspace = self.get_object()
         if request.method == "GET":
+            _require_workspace_member(request.user, workspace)
             memberships = workspace.members.select_related("user").all()
             return Response(WorkspaceMemberDetailSerializer(memberships, many=True).data)
+
+        _require_workspace_member(request.user, workspace, ADMIN_ROLES)
 
         serializer = WorkspaceMemberSerializer(
             data=request.data,
@@ -305,6 +334,9 @@ class DocumentViewSet(ModelViewSet):
     @override
     def get_queryset(self):
         queryset = super().get_queryset()
+        queryset = queryset.filter(
+            workspace__members__user=self.request.user
+        ).distinct()
         if self.action == "list":
             queryset = queryset.prefetch_related(
                 Prefetch(
@@ -351,6 +383,7 @@ class DocumentViewSet(ModelViewSet):
     @action(detail=True, methods=["post"], url_path="tags")
     def add_tags(self, request, *args, **kwargs):
         document = self.get_object()
+        _require_workspace_member(request.user, document.workspace, EDIT_ROLES)
         tag_ids = request.data.get("tag_ids") if isinstance(request.data, dict) else None
         if not isinstance(tag_ids, list) or not tag_ids:
             return error_response(
@@ -425,6 +458,8 @@ class DocumentViewSet(ModelViewSet):
                 status.HTTP_400_BAD_REQUEST,
             )
 
+        _require_workspace_member(request.user, serializer.validated_data["workspace"], EDIT_ROLES)
+
         # Document.save() creates version 1 using the next-version calculation;
         # this outer transaction ensures both rows commit or roll back together.
         with transaction.atomic():
@@ -438,6 +473,7 @@ class DocumentViewSet(ModelViewSet):
     @override
     def update(self, request, *args, **kwargs):
         document = self.get_object()
+        _require_workspace_member(request.user, document.workspace, EDIT_ROLES)
         serializer = self.get_serializer(document, data=request.data)
         if not serializer.is_valid():
             return error_response(
@@ -500,6 +536,12 @@ class CommentViewSet(ModelViewSet):
     serializer_class = CommentSerializer
 
     @override
+    def get_queryset(self):
+        return super().get_queryset().filter(
+            document__workspace__members__user=self.request.user
+        ).distinct()
+
+    @override
     def list(self, request, *args, **kwargs):
         document_param = request.query_params.get("document")
         if not document_param:
@@ -530,6 +572,9 @@ class CommentViewSet(ModelViewSet):
                 [],
                 status.HTTP_404_NOT_FOUND,
             )
+
+        document = Document.objects.select_related("workspace").get(pk=document_id)
+        _require_workspace_member(request.user, document.workspace)
 
         comments = list(
             Comment.objects.filter(document_id=document_id)
@@ -564,6 +609,10 @@ class CommentViewSet(ModelViewSet):
                 serializer_errors_to_details(serializer.errors),
                 status.HTTP_400_BAD_REQUEST,
             )
+
+        _require_workspace_member(
+            request.user, serializer.validated_data["document"].workspace
+        )
 
         comment = serializer.save(author=request.user)
         return Response(

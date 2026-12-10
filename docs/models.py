@@ -175,6 +175,8 @@ class Document(models.Model):
 
     def save(self, *args, saved_by=None, **kwargs):
         is_new = self._state.adding
+        audit_actor = saved_by or self.created_by
+        self._audit_actor_id = audit_actor.pk if audit_actor else None
         with transaction.atomic():
             if not is_new:
                 # Lock the document so concurrent saves receive distinct version numbers.

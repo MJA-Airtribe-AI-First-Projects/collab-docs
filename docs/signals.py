@@ -22,9 +22,10 @@ def create_document_audit_log(sender, instance, raw=False, **kwargs):
 
     # Keep the document UUID as text so audit logs can reference any model type.
     AuditLog.objects.create(
-        actor_id=instance.created_by_id,
+        actor_id=getattr(instance, "_audit_actor_id", instance.created_by_id),
         action=action,
         model_name="Document",
         object_id=str(instance.pk),
     )
     instance.__dict__.pop("_audit_was_adding", None)
+    instance.__dict__.pop("_audit_actor_id", None)

@@ -1,4 +1,4 @@
-# 📄 CollabDocs — Collaborative Document Management API
+﻿# 📄 CollabDocs — Collaborative Document Management API
 
 > A Django REST Framework backend API for collaborative document management, workspace administration, document versioning, and role-based access control.
 
@@ -539,5 +539,11 @@ This project demonstrates practical implementation of:
 **API Client:** Postman
 
 CollabDocs was developed as a collaborative backend engineering project to practice real-world API development, database design, authorization, and backend architecture.
+
+## Demo
+
+[Watch the CollabDocs demo - Part1](https://www.loom.com/share/6a3a4ab562644660827f6b0f6b59ecba)
+
+[Watch the CollabDocs demo - Part2](https://www.loom.com/share/9cf54edbd38b4bb498d2e64f65caa04b)
 
 ---

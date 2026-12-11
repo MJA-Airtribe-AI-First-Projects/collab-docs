@@ -238,70 +238,43 @@ The API tests use Django's test case transaction handling, so their data is roll
 
 # 📁 Project Structure
 
-The project follows a modular Django application structure.
+The Django project is organized into a `config` package for project configuration and a `docs` app for the API implementation.
 
 ```text
-collab-docs/
-│
-├── manage.py
-├── requirements.txt
-├── README.md
-├── .env.example
-├── .gitignore
-│
-├── <django_project>/
+collab_docs/
+├── config/
 │   ├── __init__.py
+│   ├── asgi.py
 │   ├── settings.py
 │   ├── urls.py
-│   ├── asgi.py
 │   └── wsgi.py
-│
-├── users/
+├── docs/
 │   ├── migrations/
+│   │   ├── __init__.py
+│   │   ├── 0001_initial.py
+│   │   ├── 0002_user_password_authsession.py
+│   │   └── 0003_auditlog_document_comment_tag_documentversion.py
+│   ├── __init__.py
+│   ├── admin.py
+│   ├── apps.py
+│   ├── error_constants.py
+│   ├── errors.py
+│   ├── jwt_auth.py
+│   ├── middleware.py
 │   ├── models.py
 │   ├── serializers.py
-│   ├── views.py
+│   ├── signals.py
+│   ├── tests.py
 │   ├── urls.py
-│   └── ...
-│
-├── workspaces/
-│   ├── migrations/
-│   ├── models.py
-│   ├── serializers.py
-│   ├── views.py
-│   ├── urls.py
-│   └── ...
-│
-├── documents/
-│   ├── migrations/
-│   ├── models.py
-│   ├── serializers.py
-│   ├── views.py
-│   ├── urls.py
-│   └── ...
-│
-├── comments/
-│   ├── migrations/
-│   ├── models.py
-│   ├── serializers.py
-│   ├── views.py
-│   ├── urls.py
-│   └── ...
-│
-├── tags/
-│   └── ...
-│
-├── audit_logs/
-│   └── ...
-│
-├── middleware/
-│   └── ...
-│
-└── postman/
-    └── CollabDocs.postman_collection.json
+│   └── views.py
+├── .env.example
+├── .gitignore
+├── Collaborative_Docs_API.postman_collection.json
+├── db.sqlite3
+├── manage.py
+├── README.md
+└── requirements.txt
 ```
-
-*The structure above illustrates the logical application organization. Actual folder names and paths should match the repository.*
 
 ---
 
@@ -447,17 +420,21 @@ Techniques include:
 - `Count()` – Calculate related object counts.
 - `Q()` – Construct complex query conditions.
 
-### 3. Custom Middleware
+### 3. Django Signals
+
+Django signals in `docs/signals.py` keep document audit logging in sync with document changes. A `pre_save` receiver records whether a document is being created, and a `post_save` receiver creates an `AuditLog` entry with the actor, action (`created` or `updated`), model name, and document ID. Signals are loaded when the `docs` app starts via `DocsConfig.ready()`.
+
+### 4. Custom Middleware
 
 Custom middleware is implemented to handle request/response processing and application-level functionality.
 
-### 4. Validation & Error Handling
+### 5. Validation & Error Handling
 
 Serializers are used to validate incoming request data.
 
 The API provides meaningful HTTP status codes and consistent error responses for validation failures, missing resources, and permission-related errors.
 
-### 5. UUID Primary Keys
+### 6. UUID Primary Keys
 
 UUIDs are used as primary keys for application models instead of sequential integer identifiers.
 

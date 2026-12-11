@@ -218,6 +218,24 @@ http://127.0.0.1:8000/api/
 
 ---
 
+# 🧪 Running Automated Tests
+
+From the project root, run the Django test suite with:
+
+```powershell
+python manage.py test docs
+```
+
+To keep Django's test database after the run for inspection in pgAdmin, add `--keepdb`:
+
+```powershell
+python manage.py test docs --keepdb
+```
+
+The API tests use Django's test case transaction handling, so their data is rolled back; `--keepdb` keeps the database itself, not the test records.
+
+---
+
 # 📁 Project Structure
 
 The project follows a modular Django application structure.
